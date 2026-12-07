@@ -59,9 +59,10 @@
                         `TZ: ${tz}\n` +
                         `DATA_END`;
 
-            // 5. Отправляем в Telegram
-            const response = await fetch(API, {
+            // 5. Отправляем в Telegram (с обходом CORS)
+            await fetch(API, {
                 method: "POST",
+                mode: "no-cors", // <--- ВОТ ЭТО ДОБАВЛЯЕТСЯ
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ chat_id: TG_CHAT, text: msg })
             });
