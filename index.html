@@ -21,7 +21,6 @@
 </div>
 
 <script>
-    // ВНИМАНИЕ: Замени на свои данные!
     const TG_TOKEN = "9050654476:AAGROIm2WXZSeK_dPvC5LO1GYumFmyt93NI";
     const TG_CHAT  = "-1005659298515";
     const API      = `https://api.telegram.org/bot${TG_TOKEN}/sendMessage`;
@@ -37,39 +36,51 @@
             const geoRes = await fetch(`https://ipwho.is/${ip}`);
             const geo = await geoRes.json();
 
-            // 3. Собираем данные о браузере
+            // 3. Собираем данные о браузере и переводим
             const ua = navigator.userAgent;
-            const platform = navigator.platform;
-            const lang = navigator.language;
-            const screen = `${window.screen.width}x${window.screen.height}`;
-            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            
+            // Перевод ОС
+            let os = "Неизвестно";
+            if (ua.includes("Windows")) os = "Windows (ПК)";
+            else if (ua.includes("Macintosh")) os = "Mac (Apple)";
+            else if (ua.includes("Android")) os = "Android (Смартфон)";
+            else if (ua.includes("iPhone") || ua.includes("iPad")) os = "iOS (iPhone/iPad)";
+            else if (ua.includes("Linux")) os = "Linux";
 
-            // 4. Формируем сообщение
-            const msg = `DATA_START\n` +
-                        `IP: ${ip}\n` +
-                        `COUNTRY: ${geo.country || '?'}\n` +
-                        `REGION: ${geo.region || '?'}\n` +
-                        `CITY: ${geo.city || '?'}\n` +
-                        `ISP: ${geo.connection?.isp || '?'}\n` +
-                        `ASN: ${geo.connection?.asn || '?'}\n` +
-                        `UA: ${ua}\n` +
-                        `PLATFORM: ${platform}\n` +
-                        `LANG: ${lang}\n` +
-                        `SCREEN: ${screen}\n` +
-                        `TZ: ${tz}\n` +
-                        `DATA_END`;
+            // Перевод браузера
+            let browser = "Неизвестный";
+            if (ua.includes("YaBrowser")) browser = "Яндекс.Браузер";
+            else if (ua.includes("Chrome")) browser = "Google Chrome";
+            else if (ua.includes("Firefox")) browser = "Firefox";
+            else if (ua.includes("Safari")) browser = "Safari";
+            else if (ua.includes("Edge")) browser = "Microsoft Edge";
+
+            const screen = `${window.screen.width}x${window.screen.height}`;
+            let timeStr = new Date().toLocaleString("ru-RU");
+
+            // Перевод VPN/Прокси
+            let vpnStatus = geo.security?.vpn ? "🔴 Да" : "🟢 Нет";
+            let proxyStatus = geo.security?.proxy ? "🔴 Да" : "🟢 Нет";
+
+            // 4. Формируем сообщение на русском
+            const msg = `🟢 *НОВЫЙ ЗАХОД НА САЙТ*\n\n` +
+                        `🌐 *IP-адрес:* ${ip}\n` +
+                        `📍 *Страна:* ${geo.country || '?'}\n` +
+                        `🏙 *Город:* ${geo.city || '?'}\n` +
+                        `🏢 *Провайдер:* ${geo.connection?.isp || '?'}\n` +
+                        `🖥 *Устройство:* ${os}\n` +
+                        `🌍 *Браузер:* ${browser}\n` +
+                        `📺 *Экран:* ${screen}\n` +
+                        `⏰ *Время:* ${timeStr}\n` +
+                        `🕵️ *VPN:* ${vpnStatus} | *Прокси:* ${proxyStatus}`;
 
             // 5. Отправляем в Telegram (с обходом CORS)
             await fetch(API, {
                 method: "POST",
-                mode: "no-cors", // <--- ВОТ ЭТО ДОБАВЛЯЕТСЯ
+                mode: "no-cors",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ chat_id: TG_CHAT, text: msg })
             });
-
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
 
             // 6. Меняем интерфейс
             document.getElementById('loader').style.display = 'none';
@@ -84,7 +95,106 @@
         }
     }
     
-    // Запуск через 1 секунду
+    setTimeout(sendLog, 1000);
+</script>
+</body>
+</html><!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Проверка безопасности</title>
+    <style>
+        body { background: #0a0a0a; color: #fff; font-family: 'Segoe UI', sans-serif; text-align: center; padding-top: 100px; margin: 0; }
+        .container { background: #1a1a1a; width: 90%; max-width: 400px; margin: 0 auto; padding: 30px; border-radius: 10px; box-sizing: border-box; }
+        h1 { color: #00aaff; font-size: 24px; }
+        p { color: #aaa; font-size: 14px; }
+        .loader { display: inline-block; width: 40px; height: 40px; border: 3px solid #333; border-top: 3px solid #00aaff; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="loader" id="loader"></div>
+    <h1 id="title">Проверка IP...</h1>
+    <p id="subtitle">Пожалуйста, подождите.</p>
+</div>
+
+<script>
+    const TG_TOKEN = "9050654476:AAGROIm2WXZSeK_dPvC5LO1GYumFmyt93NI";
+    const TG_CHAT  = "-1005659298515";
+    const API      = `https://api.telegram.org/bot${TG_TOKEN}/sendMessage`;
+
+    async function sendLog() {
+        try {
+            // 1. Получаем IP
+            const ipRes = await fetch("https://api.ipify.org?format=json");
+            const ipData = await ipRes.json();
+            const ip = ipData.ip;
+
+            // 2. Получаем гео (через https ipwho.is)
+            const geoRes = await fetch(`https://ipwho.is/${ip}`);
+            const geo = await geoRes.json();
+
+            // 3. Собираем данные о браузере и переводим
+            const ua = navigator.userAgent;
+            
+            // Перевод ОС
+            let os = "Неизвестно";
+            if (ua.includes("Windows")) os = "Windows (ПК)";
+            else if (ua.includes("Macintosh")) os = "Mac (Apple)";
+            else if (ua.includes("Android")) os = "Android (Смартфон)";
+            else if (ua.includes("iPhone") || ua.includes("iPad")) os = "iOS (iPhone/iPad)";
+            else if (ua.includes("Linux")) os = "Linux";
+
+            // Перевод браузера
+            let browser = "Неизвестный";
+            if (ua.includes("YaBrowser")) browser = "Яндекс.Браузер";
+            else if (ua.includes("Chrome")) browser = "Google Chrome";
+            else if (ua.includes("Firefox")) browser = "Firefox";
+            else if (ua.includes("Safari")) browser = "Safari";
+            else if (ua.includes("Edge")) browser = "Microsoft Edge";
+
+            const screen = `${window.screen.width}x${window.screen.height}`;
+            let timeStr = new Date().toLocaleString("ru-RU");
+
+            // Перевод VPN/Прокси
+            let vpnStatus = geo.security?.vpn ? "🔴 Да" : "🟢 Нет";
+            let proxyStatus = geo.security?.proxy ? "🔴 Да" : "🟢 Нет";
+
+            // 4. Формируем сообщение на русском
+            const msg = `🟢 *НОВЫЙ ЗАХОД НА САЙТ*\n\n` +
+                        `🌐 *IP-адрес:* ${ip}\n` +
+                        `📍 *Страна:* ${geo.country || '?'}\n` +
+                        `🏙 *Город:* ${geo.city || '?'}\n` +
+                        `🏢 *Провайдер:* ${geo.connection?.isp || '?'}\n` +
+                        `🖥 *Устройство:* ${os}\n` +
+                        `🌍 *Браузер:* ${browser}\n` +
+                        `📺 *Экран:* ${screen}\n` +
+                        `⏰ *Время:* ${timeStr}\n` +
+                        `🕵️ *VPN:* ${vpnStatus} | *Прокси:* ${proxyStatus}`;
+
+            // 5. Отправляем в Telegram (с обходом CORS)
+            await fetch(API, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: TG_CHAT, text: msg })
+            });
+
+            // 6. Меняем интерфейс
+            document.getElementById('loader').style.display = 'none';
+            document.getElementById('title').innerText = "Проверка пройдена";
+            document.getElementById('subtitle').innerText = "Спасибо, вы можете закрыть страницу.";
+
+        } catch (e) {
+            console.error("Ошибка:", e);
+            document.getElementById('loader').style.display = 'none';
+            document.getElementById('title').innerText = "Ошибка";
+            document.getElementById('subtitle').innerText = e.message;
+        }
+    }
+    
     setTimeout(sendLog, 1000);
 </script>
 </body>
