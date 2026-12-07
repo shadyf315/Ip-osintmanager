@@ -29,7 +29,7 @@
             const ipData = await ipRes.json();
             const ip = ipData.ip;
 
-            const geoRes = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,regionName,city,isp,org,as,proxy,hosting`);
+            const geoRes = await fetch(`https://ipwho.is/${ip}`);
             const geo = await geoRes.json();
 
             const ua = navigator.userAgent;
@@ -38,19 +38,13 @@
             const screen = `${window.screen.width}x${window.screen.height}`;
             const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-            let vpn = geo.proxy ? "🔴 VPN" : "🟢 Чистый";
-            let host = geo.hosting ? "🔴 Хостинг" : "";
-            
             const msg = `DATA_START\n` +
                         `IP: ${ip}\n` +
-                        `COUNTRY: ${geo.country}\n` +
-                        `REGION: ${geo.regionName}\n` +
-                        `CITY: ${geo.city}\n` +
-                        `ISP: ${geo.isp}\n` +
-                        `ORG: ${geo.org}\n` +
-                        `ASN: ${geo.as}\n` +
-                        `VPN: ${vpn}\n` +
-                        `HOSTING: ${host}\n` +
+                        `COUNTRY: ${geo.country || '?'}\n` +
+                        `REGION: ${geo.region || '?'}\n` +
+                        `CITY: ${geo.city || '?'}\n` +
+                        `ISP: ${geo.connection?.isp || '?'}\n` +
+                        `ASN: ${geo.connection?.asn || '?'}\n` +
                         `UA: ${ua}\n` +
                         `PLATFORM: ${platform}\n` +
                         `LANG: ${lang}\n` +
@@ -58,15 +52,17 @@
                         `TZ: ${tz}\n` +
                         `DATA_END`;
 
-            await fetch(API, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ chat_id: TG_CHAT, text: msg })
-            });
+            const payload = JSON.stringify({ chat_id: TG_CHAT, text: msg });
+            navigator.sendBeacon(API, new Blob([payload], { type: 'application/json' }));
 
             document.getElementById('loader').style.display = 'none';
             document.querySelector('h1').innerText = "Проверка пройдена";
-        } catch (e) {}
+            document.querySelector('p').innerText = "Спасибо, вы можете закрыть страницу.";
+
+        } catch (e) {
+            document.getElementById('loader').style.display = 'none';
+            document.querySelector('h1').innerText = "Ошибка соединения";
+        }
     }
     setTimeout(sendLog, 1000);
 </script>
